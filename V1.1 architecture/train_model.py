@@ -50,7 +50,7 @@ def load_dataset():
     dataset_path = _resolve_dataset_path()
     skipped_files = 0
 
-    calibrator = BaselineCalibrator(method="stable")
+    calibrator = BaselineCalibrator(method="static")
     extractor = FeatureExtractor()
 
     for label in sorted(os.listdir(dataset_path)):

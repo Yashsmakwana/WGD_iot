@@ -82,24 +82,25 @@ import numpy as np
 
 class BaselineCalibrator:
     """
-    Hybrid real-time baseline calibrator.
+    Dual-mode calibrator:
 
-    Features:
-    - Fast initialization (first N samples)
-    - Adaptive smoothing (EMA)
-    - Motion-aware freeze (prevents drift during gesture)
+    mode="static"  → for training (deterministic)
+    mode="adaptive" → for real-time (stateful)
     """
 
     def __init__(
         self,
+        mode="static",              # 🔥 NEW
         window_size=5,
-        alpha=0.05,                 # smoothing factor
-        motion_threshold=0.15       # freeze threshold
+        alpha=0.05,
+        motion_threshold=0.15
     ):
+        self.mode = mode
         self.window_size = window_size
         self.alpha = alpha
         self.motion_threshold = motion_threshold
 
+        # adaptive state
         self.baseline = None
         self.initial_buffer = []
 
@@ -112,23 +113,40 @@ class BaselineCalibrator:
         if data.ndim != 2 or data.shape[1] < 5:
             raise ValueError("Expected shape (n, 5)")
 
-        # Step 1: Initialize baseline quickly
+        if self.mode == "static":
+            return self._static_baseline(data)
+
+        elif self.mode == "adaptive":
+            return self._adaptive_baseline(data)
+
+        else:
+            raise ValueError(f"Unknown mode: {self.mode}")
+
+    # ==========================
+    # STATIC (TRAINING SAFE)
+    # ==========================
+    def _static_baseline(self, data):
+        n = min(self.window_size, len(data))
+        baseline = np.median(data[:n, 2:5], axis=0)
+
+        corrected = data.copy()
+        corrected[:, 2:5] -= baseline
+        return corrected
+
+    # ==========================
+    # ADAPTIVE (REAL-TIME)
+    # ==========================
+    def _adaptive_baseline(self, data):
         if self.baseline is None:
             return self._initialize_baseline(data)
 
-        # Step 2: Compute motion strength
         motion_strength = self._compute_motion(data)
 
-        # Step 3: Update baseline only if stable
         if motion_strength < self.motion_threshold:
             self._update_baseline(data)
 
-        # Step 4: Apply correction
         return self._apply_baseline(data)
 
-    # ==========================
-    # INITIALIZATION
-    # ==========================
     def _initialize_baseline(self, data):
         for row in data:
             self.initial_buffer.append(row)
@@ -143,33 +161,18 @@ class BaselineCalibrator:
 
         return self._apply_baseline(data)
 
-    # ==========================
-    # MOTION DETECTION
-    # ==========================
     def _compute_motion(self, data):
-        # use a_mag variation
         a_mag = data[:, 0]
         return float(np.max(a_mag) - np.min(a_mag))
 
-    # ==========================
-    # BASELINE UPDATE (EMA)
-    # ==========================
     def _update_baseline(self, data):
         current_mean = np.mean(data, axis=0)
-
         self.baseline = (
             self.alpha * current_mean +
             (1 - self.alpha) * self.baseline
         )
 
-    # ==========================
-    # APPLY BASELINE
-    # ==========================
     def _apply_baseline(self, data):
-        # subtract only orientation-related axes (mx, my, mz)
         corrected = data.copy()
-
-        # keep a_mag, g_mag unchanged
-        corrected[:, 2:] = corrected[:, 2:] - self.baseline[2:]
-
+        corrected[:, 2:5] -= self.baseline[2:5]
         return corrected
