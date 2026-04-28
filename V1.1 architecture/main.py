@@ -145,7 +145,7 @@ def main():
         decision_logger = DecisionCSVLogger(save_dir=DECISION_DIR)
         feature_logger = FeatureCSVLogger(save_dir=FEATURES_DIR)
         visualizer = _build_visualizer()
-        calibrator = BaselineCalibrator(method="adaptive", window_size=5)
+        calibrator = BaselineCalibrator(mode="adaptive", window_size=5)
         extractor = FeatureExtractor()
         continuous_controller = ContinuousController()
         decision_layer = DecisionLayer(continuous_controller=continuous_controller)
