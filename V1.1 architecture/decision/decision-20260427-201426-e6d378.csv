@@ -1,0 +1,2 @@
+time,gesture,confidence,intensity,action,context,status,raw_prediction,source_file
+2026-04-27 20:14:26,DOWN_SWIPE,medium,0.194505981692985,press down,default,unknown,LDA: up_swipe | RF: down_swipe | MLP: down_swipe | Final: down_swipe | Confidence: medium ,gesture-20260427-201426-e6d378.csv

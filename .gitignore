@@ -1,0 +1,11 @@
+/buttonbasedudp.py
+/esp32_gesture_sensor.ino
+/esp32_gesture_sensor_mpu6050.ino
+/gestures
+/gold_datasets
+/packet_rate_monitor.py
+/packet_tracer.py
+/test_gesture.csv
+/test_udp_connection.py
+/udp_receiver.py
+/visualizer.py

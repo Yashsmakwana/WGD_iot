@@ -1,0 +1,2 @@
+time,gesture,confidence,intensity,action,context,status,raw_prediction,source_file
+2026-04-18 22:03:14,LEFT_SWIPE,high,0.9095,next_track,spotify.exe,unknown,,gesture-20260418-220314-64f3a7.csv

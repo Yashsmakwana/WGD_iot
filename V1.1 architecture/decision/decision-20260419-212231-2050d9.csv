@@ -1,0 +1,2 @@
+time,gesture,confidence,intensity,action,context,status,raw_prediction,source_file
+2026-04-19 21:22:32,RIGHT_SWIPE,medium,0.9229999999999999,prev_track,spotify.exe,unknown,LDA: right_swipe | RF: down_swipe | MLP: right_swipe | Final: right_swipe | Confidence: medium ,gesture-20260419-212231-2050d9.csv

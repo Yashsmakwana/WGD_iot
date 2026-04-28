@@ -1,0 +1,2 @@
+time,gesture,confidence,intensity,action,context,status,raw_prediction,source_file
+2026-04-27 21:20:26,LEFT_SWIPE,medium,0.0,press left,default,unknown,LDA: left_swipe | RF: left_swipe | MLP: right_swipe | Final: left_swipe | Confidence: medium ,gesture-20260427-212026-883725.csv
