@@ -48,16 +48,21 @@ class DiagnosticsModule(threading.Thread):
         if packet.type != "DATA":
             return
 
+        now = time.time()
         self.count += 1
 
         if self.last_seq is not None:
             expected = self.last_seq + 1
-            if packet.seq > expected:
+            if packet.seq <= self.last_seq:
+                self.loss = 0
+                self.count = 1
+                self.start_time = now
+                self.last_print_time = now
+            elif packet.seq > expected:
                 self.loss += packet.seq - expected
 
         self.last_seq = packet.seq
 
-        now = time.time()
         if now - self.last_print_time >= 1.0:
             self.report(final=False)
             self.last_print_time = now

@@ -1,0 +1,2 @@
+time,gesture,confidence,intensity,action,context,status,raw_prediction,source_file
+2026-04-30 09:47:36,RIGHT_SWIPE,medium,0.0,press right,default,final,right_swipe,gesture-20260430-094736-058c66.csv

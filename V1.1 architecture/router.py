@@ -7,9 +7,6 @@ import time
 import math
 
 
-# ==============================
-# Packet
-# ==============================
 class Packet:
     def __init__(self, type_, seq=None, ts=None,
                  mx=None, my=None, mz=None,
@@ -27,9 +24,6 @@ class Packet:
         self.g_mag = g_mag
 
 
-# ==============================
-# UDP Receiver
-# ==============================
 class UDPReceiver(threading.Thread):
     def __init__(self, port, main_queue, diag_queue=None, host="0.0.0.0"):
         super().__init__(daemon=True)
@@ -126,26 +120,39 @@ class UDPReceiver(threading.Thread):
 
     def parse_packet(self, raw):
         try:
-            if raw == "START":
+            command = raw.strip().upper()
+            if command == "START":
                 return Packet("START")
 
-            elif raw == "END":
+            if command == "END":
                 return Packet("END")
 
-            elif raw.startswith("D,"):
+            if command.startswith("D,"):
                 parts = raw.split(",")
                 if len(parts) != 8:
                     raise ValueError(f"Expected exactly 8 fields for DATA packet, got {len(parts)}")
-                
+
+                seq = int(parts[1])
+                ts = int(parts[2])
+                mx = float(parts[3])
+                my = float(parts[4])
+                mz = float(parts[5])
+                a_mag = float(parts[6])
+                g_mag = float(parts[7])
+
+                numeric_values = (mx, my, mz, a_mag, g_mag)
+                if not all(math.isfinite(value) for value in numeric_values):
+                    raise ValueError("DATA packet contains NaN or infinite values")
+
                 return Packet(
                     type_="DATA",
-                    seq=int(parts[1]),
-                    ts=int(parts[2]),
-                    mx=float(parts[3]),
-                    my=float(parts[4]),
-                    mz=float(parts[5]),
-                    a_mag=float(parts[6]),
-                    g_mag=float(parts[7])
+                    seq=seq,
+                    ts=ts,
+                    mx=mx,
+                    my=my,
+                    mz=mz,
+                    a_mag=a_mag,
+                    g_mag=g_mag
                 )
             return None
 
@@ -155,9 +162,6 @@ class UDPReceiver(threading.Thread):
         return None
 
 
-# ==============================
-# Router
-# ==============================
 class Router:
     def __init__(self, queue_):
         self.queue = queue_
@@ -197,9 +201,6 @@ class Router:
                     print("[MODULE ERROR]", module.__class__.__name__, e)
 
 
-# ==============================
-# Debug Module (optional)
-# ==============================
 class DebugPrint:
     def process(self, packet):
         if packet.type == "DATA":
@@ -233,8 +234,7 @@ def main():
 
     router = Router(main_queue)
 
-    # attach modules here
-    router.add_module(DebugPrint())  # remove later
+    router.add_module(DebugPrint())
 
     router.start()
 
@@ -265,8 +265,5 @@ def main():
     return exit_code
 
 
-# ==============================
-# MAIN
-# ==============================
 if __name__ == "__main__":
     raise SystemExit(main())

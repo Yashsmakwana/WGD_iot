@@ -1,195 +1,23 @@
-# import importlib
-# import time
-
-
-# class ActionMapper:
-#     _MAX_VOLUME_STEP = 10
-#     _COOLDOWN = 0.02  # 20ms between actions
-
-#     def __init__(self):
-#         self.pg = None
-#         self._backend_error = None
-#         self._last_action_time = 0
-
-#         # --- Gesture Mappings ---
-#         self.mappings = {
-#             "spotify.exe": {
-#                 "LEFT": self.next_track,
-#                 "RIGHT": self.prev_track,
-#                 "LEFT_SWIPE": self.next_track,
-#                 "RIGHT_SWIPE": self.prev_track,
-#             },
-#             "default": {
-#                 "LEFT_SWIPE": self.key_left,
-#                 "RIGHT_SWIPE": self.key_right,
-#                 "UP_SWIPE": self.key_up,
-#                 "DOWN_SWIPE": self.key_down,
-#             },
-#         }
-
-#         # --- Load backend ---
-#         try:
-#             pyautogui = importlib.import_module("pyautogui")
-#         except Exception as exc:
-#             self._backend_error = exc
-#             print(f"[ACTION MAPPER] pyautogui unavailable: {exc}. Actions disabled.")
-#         else:
-#             pyautogui.PAUSE = 0.0
-#             self.pg = pyautogui
-#             print("[DEBUG] pyautogui loaded:", self.pg is not None)
-
-#     # ========================
-#     # MAIN EXECUTION
-#     # ========================
-#     def execute(self, gesture: str, context: str, intensity: float = None, step: int = None):
-#         print("[DEBUG] executing action:", gesture)
-
-#         if self.pg is None:
-#             print(f"[ACTION ERROR] {context or 'unknown'} | {gesture} -> {self._backend_error}")
-#             return None
-
-#         # --- Rate limiting ---
-#         now = time.time()
-#         if now - self._last_action_time < self._COOLDOWN:
-#             return None
-#         self._last_action_time = now
-
-#         try:
-#             # --- CONTINUOUS (ONLY UP/DOWN, NOT SWIPES) ---
-#             if gesture in {"UP", "DOWN"}:
-#                 volume_step = self._resolve_volume_step(intensity, step)
-
-#                 if volume_step == 0:
-#                     print(f"[IGNORED] weak continuous motion: {gesture}")
-#                     return None
-
-#                 if gesture == "UP":
-#                     action_name = self.volume_up(volume_step)
-#                 else:
-#                     action_name = self.volume_down(volume_step)
-
-#                 return self._build_result(action_name, "default")
-
-#             # --- DISCRETE ---
-#             return self._execute_discrete(gesture, context)
-
-#         except Exception as exc:
-#             print(f"[ACTION ERROR] {context or 'unknown'} | {gesture} -> {exc}")
-#             return None
-
-#     # ========================
-#     # DISCRETE HANDLING
-#     # ========================
-#     def _execute_discrete(self, gesture, context):
-#         mapping_context, action = self._resolve_discrete_action(gesture, context)
-
-#         if action is None:
-#             print(f"[IGNORED] unmapped gesture: {gesture}")
-#             return None
-
-#         action_name = action()
-#         return self._build_result(action_name, mapping_context)
-
-#     def _resolve_discrete_action(self, gesture, context):
-#         context_name = (context or "").lower()
-
-#         # --- smarter context matching ---
-#         for key in self.mappings:
-#             if key != "default" and key in context_name:
-#                 action = self.mappings[key].get(gesture)
-#                 if action:
-#                     return key, action
-
-#         # fallback
-#         return "default", self.mappings["default"].get(gesture)
-
-#     # ========================
-#     # HELPERS
-#     # ========================
-#     def _build_result(self, action_name, mapping_context):
-#         result = {
-#             "action": action_name,
-#             "context": mapping_context,
-#         }
-#         print("[DEBUG] action_mapper returning:", result)
-#         return result
-
-#     def _resolve_volume_step(self, intensity, step):
-#         # --- direct override ---
-#         if step is not None:
-#             return max(0, min(int(step), self._MAX_VOLUME_STEP))
-
-#         # --- normalize intensity ---
-#         try:
-#             intensity = float(intensity or 0.0)
-#         except (TypeError, ValueError):
-#             intensity = 0.0
-
-#         # --- dead zone ---
-#         if intensity < 0.15:
-#             return 0
-
-#         return min(int(intensity * self._MAX_VOLUME_STEP), self._MAX_VOLUME_STEP)
-
-#     # ========================
-#     # ACTIONS
-#     # ========================
-#     def next_track(self):
-#         self.pg.press("nexttrack")
-#         return "next_track"
-
-#     def prev_track(self):
-#         self.pg.press("prevtrack")
-#         return "prev_track"
-
-#     def key_left(self):
-#         self.pg.press("left")
-#         return "press left"
-
-#     def key_right(self):
-#         self.pg.press("right")
-#         return "press right"
-
-#     def key_up(self):
-#         self.pg.press("up")
-#         return "press up"
-
-#     def key_down(self):
-#         self.pg.press("down")
-#         return "press down"
-
-#     def volume_up(self, steps):
-#         steps = max(0, min(int(steps or 0), self._MAX_VOLUME_STEP))
-#         for _ in range(steps):
-#             self.pg.press("volumeup")
-#             time.sleep(0.01)  # smoothing
-#         return f"volume +{steps}"
-
-#     def volume_down(self, steps):
-#         steps = max(0, min(int(steps or 0), self._MAX_VOLUME_STEP))
-#         for _ in range(steps):
-#             self.pg.press("volumedown")
-#             time.sleep(0.01)
-#         return f"volume -{steps}"
-
-
-
-#!/usr/bin/env python3
-
 import importlib
+import os
 import time
 
 
 class ActionMapper:
     _MAX_VOLUME_STEP = 10
-    _COOLDOWN = 0.005  # fast but stable
+    _COOLDOWN = 0.02
+    _TRUE_VALUES = {"1", "true", "yes", "on"}
 
-    def __init__(self):
+    def __init__(self, dry_run=None):
         self.pg = None
         self._backend_error = None
-        self._last_action_time = 0
+        self._backend_error_reported = False
+        self._last_action_time = 0.0
 
-        # --- Gesture Mappings (STRICT) ---
+        if dry_run is None:
+            dry_run = os.environ.get("WGD_DRY_RUN_ACTIONS", "").lower() in self._TRUE_VALUES
+        self.dry_run = bool(dry_run)
+
         self.mappings = {
             "spotify.exe": {
                 "LEFT_SWIPE": self.next_track,
@@ -200,74 +28,68 @@ class ActionMapper:
                 "RIGHT_SWIPE": self.key_right,
                 "UP_SWIPE": self.key_up,
                 "DOWN_SWIPE": self.key_down,
+                "VERTICAL_ZIGZAG": self.key_up,
             },
         }
 
-        # --- Load backend ---
+        if self.dry_run:
+            print("[ACTION MAPPER] Dry-run mode enabled. Actions will be reported only.")
+            return
+
         try:
             pyautogui = importlib.import_module("pyautogui")
         except Exception as exc:
             self._backend_error = exc
             print(f"[ACTION MAPPER] pyautogui unavailable: {exc}. Actions disabled.")
+            self._backend_error_reported = True
         else:
             pyautogui.PAUSE = 0.0
             self.pg = pyautogui
 
-    # ========================
-    # MAIN EXECUTION
-    # ========================
     def execute(self, gesture: str, context: str, intensity: float = None, step: int = None):
-        if self.pg is None:
-            print(f"[ACTION ERROR] {gesture} -> {self._backend_error}")
+        gesture = self._normalize_gesture(gesture)
+        if not gesture:
             return None
 
-        # --- Ultra-light rate limiting ---
-        now = time.time()
+        if self.pg is None and not self.dry_run:
+            if not self._backend_error_reported:
+                print(f"[ACTION ERROR] {gesture} -> {self._backend_error}")
+                self._backend_error_reported = True
+            return None
+
+        now = time.monotonic()
         if now - self._last_action_time < self._COOLDOWN:
             return None
-        self._last_action_time = now
 
         try:
-            # ⚡ FAST PATH (game critical)
-            if gesture == "UP_SWIPE":
-                return self._build_result(self.key_up(), "default")
-
-            if gesture == "DOWN_SWIPE":
-                return self._build_result(self.key_down(), "default")
-
-            if gesture == "LEFT_SWIPE":
-                return self._build_result(self.key_left(), "default")
-
-            if gesture == "RIGHT_SWIPE":
-                return self._build_result(self.key_right(), "default")
-
-            # --- CONTINUOUS (kept but separate) ---
             if gesture in {"UP_CONT", "DOWN_CONT"}:
-                volume_step = self._resolve_volume_step(intensity, step)
-                if volume_step == 0:
-                    return None
-
-                if gesture == "UP_CONT":
-                    action_name = self.volume_up(volume_step)
-                else:
-                    action_name = self.volume_down(volume_step)
-
-                return self._build_result(action_name, "default")
-
-            # --- CONTEXT FALLBACK ---
-            return self._execute_discrete(gesture, context)
-
+                result = self._execute_continuous(gesture, intensity, step)
+            else:
+                result = self._execute_discrete(gesture, context)
         except Exception as exc:
             print(f"[ACTION ERROR] {gesture} -> {exc}")
             return None
 
-    # ========================
-    # DISCRETE HANDLING
-    # ========================
+        if result is not None:
+            self._last_action_time = now
+        return result
+
+    def _execute_continuous(self, gesture, intensity, step):
+        volume_step = self._resolve_volume_step(intensity, step)
+        if volume_step == 0:
+            return None
+
+        if gesture == "UP_CONT":
+            action_name = self.volume_up(volume_step)
+        else:
+            action_name = self.volume_down(volume_step)
+
+        return self._build_result(action_name, "default")
+
     def _execute_discrete(self, gesture, context):
         mapping_context, action = self._resolve_discrete_action(gesture, context)
-
         if action is None:
+            print(f"[ACTION WARN] Unmapped gesture: {gesture}")
             return None
 
         action_name = action()
@@ -276,17 +98,27 @@ class ActionMapper:
     def _resolve_discrete_action(self, gesture, context):
         context_name = (context or "").lower()
 
-        for key in self.mappings:
+        for key, mappings in self.mappings.items():
             if key != "default" and key in context_name:
-                action = self.mappings[key].get(gesture)
-                if action:
+                action = mappings.get(gesture)
+                if action is not None:
                     return key, action
 
         return "default", self.mappings["default"].get(gesture)
 
-    # ========================
-    # HELPERS
-    # ========================
+    def _normalize_gesture(self, gesture):
+        if gesture is None:
+            return None
+
+        normalized = str(gesture).strip().upper()
+        aliases = {
+            "LEFT": "LEFT_SWIPE",
+            "RIGHT": "RIGHT_SWIPE",
+            "UP": "UP_SWIPE",
+            "DOWN": "DOWN_SWIPE",
+        }
+        return aliases.get(normalized, normalized)
+
     def _build_result(self, action_name, mapping_context):
         return {
             "action": action_name,
@@ -299,47 +131,51 @@ class ActionMapper:
 
         try:
             intensity = float(intensity or 0.0)
-        except:
+        except (TypeError, ValueError):
             intensity = 0.0
 
         if intensity < 0.15:
             return 0
 
-        return min(int(intensity * self._MAX_VOLUME_STEP), self._MAX_VOLUME_STEP)
+        return max(0, min(int(intensity * self._MAX_VOLUME_STEP), self._MAX_VOLUME_STEP))
 
-    # ========================
-    # ACTIONS
-    # ========================
+    def _press(self, key):
+        if self.dry_run:
+            return
+        self.pg.press(key)
+
     def next_track(self):
-        self.pg.press("nexttrack")
+        self._press("nexttrack")
         return "next_track"
 
     def prev_track(self):
-        self.pg.press("prevtrack")
+        self._press("prevtrack")
         return "prev_track"
 
     def key_left(self):
-        self.pg.press("left")
+        self._press("left")
         return "press left"
 
     def key_right(self):
-        self.pg.press("right")
+        self._press("right")
         return "press right"
 
     def key_up(self):
-        self.pg.press("up")
+        self._press("up")
         return "press up"
 
     def key_down(self):
-        self.pg.press("down")
+        self._press("down")
         return "press down"
 
     def volume_up(self, steps):
-        for _ in range(min(int(steps or 0), self._MAX_VOLUME_STEP)):
-            self.pg.press("volumeup")
+        steps = max(0, min(int(steps or 0), self._MAX_VOLUME_STEP))
+        for _ in range(steps):
+            self._press("volumeup")
         return f"volume +{steps}"
 
     def volume_down(self, steps):
-        for _ in range(min(int(steps or 0), self._MAX_VOLUME_STEP)):
-            self.pg.press("volumedown")
+        steps = max(0, min(int(steps or 0), self._MAX_VOLUME_STEP))
+        for _ in range(steps):
+            self._press("volumedown")
         return f"volume -{steps}"

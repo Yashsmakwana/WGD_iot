@@ -40,6 +40,9 @@ class FeatureExtractor:
         "pos_dz",
         "neg_dz",
         "dominant_axis",
+        "dominant_axis_ratio",
+        "signed_direction_strength",
+        "axis_consistency",
         # Orientation-invariant features (12)
         "mean_mag",
         "std_mag",
@@ -181,7 +184,27 @@ class FeatureExtractor:
         features.append(dominant_axis)
 
         # ==============================
-        # 11) ORIENTATION-INVARIANT FEATURES (NEW)
+        # 11) ORIENTATION-INVARIANT DIRECTIONAL FEATURES
+        # ==============================
+        axis_sums = np.array([
+            np.sum(np.abs(diff_mx)),
+            np.sum(np.abs(diff_my)),
+            np.sum(np.abs(diff_mz)),
+        ])
+        net_displacements = np.array([disp_x, disp_y, disp_z])
+        dominant_sum_axis = int(np.argmax(axis_sums))
+
+        dominant_ratio = np.max(axis_sums) / (np.sum(axis_sums) + 1e-6)
+        signed_strength = np.max(np.abs(net_displacements))
+        consistency = (
+            abs(net_displacements[dominant_sum_axis]) /
+            (axis_sums[dominant_sum_axis] + 1e-6)
+        )
+
+        features.extend([dominant_ratio, signed_strength, consistency])
+
+        # ==============================
+        # 12) ORIENTATION-INVARIANT FEATURES (NEW)
         # ==============================
         # 1) Magnitude-based features
         mag = np.sqrt(mx**2 + my**2 + mz**2)
@@ -242,3 +265,5 @@ class FeatureExtractor:
             raise ValueError(
                 f"Expected at least 5 columns [a_mag, g_mag, mx, my, mz], got {data.shape[1]}"
             )
+        if not np.all(np.isfinite(data[:, :5])):
+            raise ValueError("Gesture window contains NaN or infinite values")

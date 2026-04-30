@@ -1,4 +1,5 @@
 import importlib
+import os
 
 
 class ContextResolver:
@@ -7,6 +8,7 @@ class ContextResolver:
         self.win32process = None
         self.psutil = None
         self._available = False
+        self.debug = os.environ.get("WGD_DEBUG_CONTEXT", "").lower() in {"1", "true", "yes", "on"}
 
         try:
             self.win32gui = importlib.import_module("win32gui")
@@ -36,5 +38,6 @@ class ContextResolver:
                         result = process.name().lower()
             except Exception:
                 result = "unknown"
-        print("[DEBUG] context_resolver.get_active_app():", result)
+        if self.debug:
+            print("[CONTEXT]", result)
         return result

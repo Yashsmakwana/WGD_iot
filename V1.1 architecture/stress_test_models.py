@@ -50,7 +50,7 @@ def _load_window(csv_path: Path) -> np.ndarray:
 def load_dataset():
     X, y = [], []
     dataset_path = _resolve_dataset_path()
-    calibrator = BaselineCalibrator(method="stable")
+    calibrator = BaselineCalibrator(mode="adaptive")
     extractor = FeatureExtractor()
 
     for label in sorted(os.listdir(dataset_path)):

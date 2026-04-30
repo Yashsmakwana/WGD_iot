@@ -11,6 +11,8 @@ from feature_extractor import FeatureExtractor
 BASE_DIR = Path(__file__).resolve().parent
 DATASET_CANDIDATES = [BASE_DIR / "datasets", BASE_DIR / "gestures"]
 MODEL_PATH = BASE_DIR / "models" / "mlp_model.pkl"
+PARTIAL_WINDOW_FRACTIONS = (0.4, 0.6, 0.8, 1.0)
+MIN_WINDOW_SAMPLES = 6
 
 
 def _resolve_dataset_path() -> Path:
@@ -45,6 +47,21 @@ def _load_window(csv_path: Path) -> np.ndarray:
     raise ValueError(f"Unexpected column count ({raw.shape[1]}) in {csv_path}")
 
 
+def _iter_partial_windows(data: np.ndarray):
+    n = len(data)
+    emitted_ends = set()
+
+    for fraction in PARTIAL_WINDOW_FRACTIONS:
+        end = int(np.ceil(n * fraction))
+        end = max(MIN_WINDOW_SAMPLES, min(end, n))
+
+        if end < MIN_WINDOW_SAMPLES or end in emitted_ends:
+            continue
+
+        emitted_ends.add(end)
+        yield data[:end]
+
+
 def load_dataset():
     X, y = [], []
     dataset_path = _resolve_dataset_path()
@@ -65,15 +82,22 @@ def load_dataset():
 
             try:
                 data = _load_window(csv_path)
-                data = calibrator.apply(data)
-                features = extractor.extract(data)
+                if len(data) < MIN_WINDOW_SAMPLES:
+                    raise ValueError(
+                        f"Gesture has {len(data)} samples; minimum is {MIN_WINDOW_SAMPLES}"
+                    )
+
+                sample_features = []
+                for window in _iter_partial_windows(data):
+                    calibrated = calibrator.apply(window)
+                    sample_features.append(extractor.extract(calibrated))
             except Exception as exc:
                 skipped_files += 1
                 print(f"[TRAIN WARN] Skipping {csv_path}: {exc}")
                 continue
 
-            X.append(features)
-            y.append(label)
+            X.extend(sample_features)
+            y.extend([label] * len(sample_features))
 
     if not X:
         raise ValueError(
