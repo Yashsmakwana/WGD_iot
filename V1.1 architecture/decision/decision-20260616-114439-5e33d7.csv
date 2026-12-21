@@ -1,0 +1,2 @@
+time,gesture,confidence,intensity,action,context,status,raw_prediction,source_file
+2026-06-16 11:44:39,DOWN_SWIPE,medium,0.0,press down,default,realtime-fast,down_swipe,gesture-20260616-114439-5e33d7.csv
