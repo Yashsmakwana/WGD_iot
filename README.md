@@ -21,7 +21,7 @@ A real-time IoT system that converts raw IMU sensor data into actionable gesture
 ```
 Sensor Data → Calibration → Feature Extraction → ML Prediction → Decision Logic → Action
 ```
-🌐 Open Live Demo(https://wearable-gesture-device.netlify.app/)
+🌐 Open Live Demo[Google](https://wearable-gesture-device.netlify.app/) 
 
 ### Pipeline Overview
 
